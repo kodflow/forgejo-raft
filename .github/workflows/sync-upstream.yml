@@ -1,17 +1,17 @@
-# Brings Codeberg's forgejo/forgejo into this repository's `forgejo` branch,
-# through a pull request that merges itself once post-commit and
-# cluster-checks are green.
+# Brings Codeberg's forgejo/forgejo into this repository, through a pull request
+# to `develop` that merges itself once post-commit and ci-develop are green.
+# `forgejo` receives it at the next promotion.
 #
 # - Daily and on demand: merge codeberg.org/forgejo/forgejo `forgejo` into the
 #   branch `sync/upstream`, with a merge commit by github-actions[bot], push
-#   it, and open or update the PR sync/upstream -> forgejo with auto-merge on
+#   it, and open or update the PR sync/upstream -> develop with auto-merge on
 #   (merge commit, never squash or rebase, so upstream's commits become
-#   ancestors of `forgejo`). `forgejo` itself is never pushed: its rulesets
-#   require the post-commit and cluster-checks statuses and refuse
-#   non-fast-forward pushes.
+#   ancestors of `develop`, then of `forgejo`). Neither branch is pushed.
+# - ci-develop starts when a pull request is opened or marked ready, never on a
+#   push: after pushing to an open one, the run marks it draft and ready again.
 # - sync/upstream is only ever pushed fast-forward. Once its last PR is
-#   merged it is an ancestor of `forgejo` and starts again from there; while a
-#   PR is still open, `forgejo` is merged into it first, then upstream.
+#   merged it is an ancestor of `develop` and starts again from there; while a
+#   PR is still open, `develop` is merged into it first, then upstream.
 # - A conflict in go.mod or go.sum alone is resolved three ways by
 #   .github/scripts/gomodmerge (this fork's lines kept, upstream's bumps
 #   taken), then go mod tidy rebuilds go.sum and every package must still
@@ -23,8 +23,8 @@
 #   nothing.
 #
 # Tokens. A push or a PR made with the GITHUB_TOKEN starts no workflow, so
-# post-commit and cluster-checks would never report on the PR and auto-merge
-# would wait forever.
+# post-commit and ci-develop would never report on the PR and auto-merge would
+# wait forever.
 # Set the secret SYNC_TOKEN, a fine-grained token on this repository only with
 # Contents and Pull requests read and write: the push, the PR and auto-merge
 # then use it, and the checks run. Without it the PR is still opened with the
@@ -55,7 +55,7 @@ concurrency:
 env:
   UPSTREAM_URL: https://codeberg.org/forgejo/forgejo.git
   UPSTREAM_BRANCH: forgejo
-  BASE_BRANCH: forgejo
+  BASE_BRANCH: develop
   SYNC_BRANCH: sync/upstream
   DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
   HAS_SYNC_TOKEN: ${{ secrets.SYNC_TOKEN != '' }}
@@ -120,7 +120,7 @@ jobs:
           base="origin/$BASE_BRANCH"
           sync="origin/$SYNC_BRANCH"
 
-          # Start from forgejo, unless an unmerged sync/upstream is still open:
+          # Start from develop, unless an unmerged sync/upstream is still open:
           # then build on it, so the push stays fast-forward.
           git checkout -q -B "$SYNC_BRANCH" "$base"
           if git rev-parse --quiet --verify "$sync" >/dev/null &&
@@ -169,6 +169,11 @@ jobs:
             echo "dry run: $SYNC_BRANCH would be $ahead commits ahead of $BASE_BRANCH, not pushed"
             exit 0
           fi
+          # Whether this push moves the branch: an open pull request then has
+          # to be marked ready again for its checks to start.
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse --quiet --verify "$sync" || true)" ]; then
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+          fi
           git push origin "HEAD:refs/heads/$SYNC_BRANCH"
 
       - name: Open or update the PR, with auto-merge
@@ -178,11 +183,12 @@ jobs:
           REPO: ${{ github.repository }}
           AHEAD: ${{ steps.merge.outputs.ahead }}
           UPSTREAM: ${{ steps.merge.outputs.upstream }}
+          MOVED: ${{ steps.merge.outputs.moved }}
         run: |
           set -euo pipefail
           body="$(printf '%s\n\n%s\n\n%s\n' \
             "Mise à jour amont : \`$SYNC_BRANCH\` apporte $AHEAD commits à \`$BASE_BRANCH\`, jusqu'à forgejo/forgejo@$UPSTREAM." \
-            "Ouverte et tenue à jour par le workflow Sync upstream. Elle se fusionne seule (auto-merge, commit de fusion) une fois post-commit et cluster-checks au vert." \
+            "Ouverte et tenue à jour par le workflow Sync upstream. Elle se fusionne seule (auto-merge, commit de fusion) une fois post-commit et ci-develop au vert." \
             "**Fusionner par un commit de fusion**, jamais par squash ou rebase, pour que les commits amont deviennent des ancêtres de \`$BASE_BRANCH\`.")"
           # --head matches a branch name only: a fork's sync/upstream would
           # match too, so only this repository's own head is kept.
@@ -198,6 +204,14 @@ jobs:
             pr="${url##*/}"
             created=true
             echo "opened PR #$pr"
+          fi
+          # Before auto-merge, which marking a pull request draft turns off.
+          # The pause lets the checks of the push start first. Without
+          # SYNC_TOKEN neither change starts anything.
+          if [ "$created" = false ] && [ "$MOVED" = true ] && [ "$HAS_SYNC_TOKEN" = true ]; then
+            sleep 60
+            gh pr ready "$pr" -R "$REPO" --undo
+            gh pr ready "$pr" -R "$REPO"
           fi
           if ! gh pr merge "$pr" -R "$REPO" --auto --merge; then
             echo "::warning::auto-merge could not be enabled on PR #$pr (repository setting allow_auto_merge?): it waits for a manual merge."

@@ -1,0 +1,32 @@
+# Pull requests to develop. It starts when one is marked ready, never on a push:
+# https://github.com/kodflow/post-commit/blob/main/flow/README.md
+name: quick
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quick-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # On a draft only the summary runs, and it is red.
+    if: ${{ !github.event.pull_request.draft }}
+    uses: ./.github/workflows/cluster-checks.yml
+
+  ci-develop:
+    if: always()
+    needs: [checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"

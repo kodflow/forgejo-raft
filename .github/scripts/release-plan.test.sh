@@ -66,6 +66,7 @@ expect 'merge of a .github-only branch' false
 
 git switch -q ci
 commit .coderabbit.yaml 'ci: review bot'
+commit .coderabbit.local.yaml 'ci: review bot settings'
 commit contrib/cluster-lab/compose.yaml 'test(cluster): lab comment'
 git switch -q forgejo
 git merge -q --no-ff -m 'Merge pull request: tooling' ci

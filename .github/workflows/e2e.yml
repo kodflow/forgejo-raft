@@ -21,8 +21,6 @@
 name: E2E
 
 on:
-  pull_request:
-    branches: [forgejo]
   push:
     branches: [forgejo]
   schedule:
