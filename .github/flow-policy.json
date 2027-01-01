@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "trunk": "forgejo",
+  "quick": ".github/workflows/quick.yml",
+  "full": ".github/workflows/ci.yml",
+  "promotion_checks": ["ci-main"],
+  "exceptions": [
+    {"rule": "extra-workflow", "workflow": ".github/workflows/upstream-releases.yml", "reason": "its pull request run is a dry run of the release machinery, on the files that make it"},
+    {"rule": "continue-on-error", "job": "checks", "reason": "the step that reports the shard durations never turns a shard red"}
+  ]
+}

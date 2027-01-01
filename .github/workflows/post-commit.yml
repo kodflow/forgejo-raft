@@ -90,6 +90,6 @@ jobs:
     permissions:
       pull-requests: write
     steps:
-      - uses: kodflow/post-commit/block-merge@db14679a9662f4224ba8d99d189f100733f1da9e  # 2026-09-30
+      - uses: kodflow/post-commit/block-merge@1ef3c1d4b3955d460927b0d77add59ffa4b11749  # 2026-12-29
         with:
           report: ${{ needs['post-commit'].outputs.report }}

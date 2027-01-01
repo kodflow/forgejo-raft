@@ -74,7 +74,7 @@ previous=$(git describe --tags --abbrev=0 --match 'v*-raft.*' "$HEAD_REV" 2>/dev
 range=("$HEAD_REV")
 if [ -n "$previous" ]; then range+=("^$previous"); fi
 
-NOT_RELEASED=(.github .coderabbit.yaml contrib/cluster-lab)
+NOT_RELEASED=(.github .coderabbit.yaml .coderabbit.local.yaml contrib/cluster-lab)
 pathspec=(.)
 for p in "${NOT_RELEASED[@]}"; do pathspec+=(":(exclude)$p"); done
 changes=$(git rev-list --count --no-merges "${range[@]}" --not "$upstream_ref" -- "${pathspec[@]}")
