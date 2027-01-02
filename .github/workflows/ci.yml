@@ -1,0 +1,48 @@
+# Promotions: a `promote/` branch the kodflow-ci App opens to forgejo. `promotion`,
+# the first job, fails for any other pull request, and the rest waits for it:
+# https://github.com/kodflow/post-commit/blob/main/flow/README.md
+name: ci
+
+on:
+  pull_request:
+    branches: [forgejo]
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  promotion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: only a promotion
+        if: >-
+          !(startsWith(github.head_ref, 'promote/')
+          && github.event.pull_request.head.repo.full_name == github.repository)
+        run: |
+          echo "::error::this pull request is not a promotion: it goes to develop"
+          exit 1
+
+  checks:
+    needs: [promotion]
+    uses: ./.github/workflows/cluster-checks.yml
+
+  e2e:
+    needs: [promotion]
+    uses: ./.github/workflows/e2e.yml
+
+  ci-main:
+    if: always()
+    needs: [promotion, checks, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"

@@ -5,15 +5,13 @@
 # `post-commit` ruleset requires covered them too. post-commit is now the
 # central stub, byte for byte (kodflow/post-commit keeps it so), and this
 # repository's upstream history is handled there by its foreign-history mode.
-# The cluster's checks therefore stand on their own, under a job name that is
-# required by a ruleset of its own on `forgejo`: renaming the job leaves that
-# status unreported and blocks every merge.
+# The cluster's checks therefore stand on their own. quick.yml calls them for
+# a pull request to develop, the upstream sync's included, and ci.yml for a
+# promotion to `forgejo`; each requires its own summary job.
 #
-# Same triggers as before, same scope: upstream's own CI lives in
-# .forgejo/workflows and does not run here; this one stays bounded to the
-# replicated-cluster code, so a merge from Codeberg passes it as long as it
-# leaves that code building and green. It runs on the upstream sync pull
-# request too.
+# Upstream's own CI lives in .forgejo/workflows and does not run here; this one
+# stays bounded to the replicated-cluster code, so a merge from Codeberg passes
+# it as long as it leaves that code building and green.
 #
 # raft-release.yml calls it on a release branch (release/vX.Y.Z, which carries
 # no .github of its own) with `ref`, and without the lint: that code was
@@ -23,8 +21,6 @@
 name: cluster-checks
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [forgejo]
   workflow_dispatch:
@@ -420,10 +416,8 @@ jobs:
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # The status the ruleset on forgejo requires: renaming it, or letting it
-  # go unreported, blocks every merge. A shard red, cancelled or never run
-  # (the matrix failed) makes it red; a run cancelled leaves it skipped,
-  # which blocks too.
+  # One result for the callers: a shard red, cancelled or never run (the matrix
+  # failed) makes it red; a run cancelled leaves it skipped.
   cluster-checks:
     needs: [shards, checks, race]
     if: ${{ !cancelled() }}

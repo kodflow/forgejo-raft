@@ -208,8 +208,8 @@ The outputs of the latest full runs from scratch are in
 
 ## The CI end-to-end suite
 
-`.github/workflows/e2e.yml` runs the lab on GitHub's runners, on every pull
-request into `forgejo`, every push to it, nightly and on demand. It lays
+`.github/workflows/e2e.yml` runs the lab on GitHub's runners, at every
+promotion to `forgejo`, every push to it, nightly and on demand. It lays
 `compose.ci.yaml` over `compose.yaml`:
 
 - the autonomous mode (`EXPECTED_NODES = 3` and `PEERS`): no `make

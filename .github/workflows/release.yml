@@ -18,7 +18,7 @@
 #
 # When: every push to `forgejo`, and on demand. A run releases only when the
 # commit brings at least one non-merge commit that changes a released path
-# (all but .github/, .coderabbit.yaml and contrib/cluster-lab/) and is in
+# (all but .github/, .coderabbit*.yaml and contrib/cluster-lab/) and is in
 # neither the previous release nor upstream's branch. Not a `paths:` filter:
 # an upstream sync touches the same directories as the cluster (cmd/,
 # modules/setting/, services/webhook/), and a filter would cut a release on

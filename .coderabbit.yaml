@@ -7,7 +7,7 @@
 reviews:
   auto_review:
     base_branches:
-      - forgejo
+      - ^develop$
       - feat/.*
       - docs/.*
     ignore_usernames:
